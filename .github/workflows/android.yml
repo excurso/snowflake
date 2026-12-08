@@ -1,0 +1,78 @@
+name: Release Android
+
+on:
+  push:
+    branches: [ "main" ]
+    tags: ['v*']
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        targets:
+          - 'android-*' #android
+        # include:
+        #   - goarch: 386
+        #   - goarch: amd64
+        #   - goarch: arm
+        #   - goarch: arm64
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Go environment
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: nttld/setup-ndk@v1.6.0
+        id: ndk
+        with:
+          ndk-version: r27d
+          add-to-path: false
+
+      - name: Build go program
+        id: cgo-action
+        uses: go-cross/cgo-actions@v1
+        with:
+          dir: './proxy'
+          targets: ${{ matrix.targets }}
+
+      - name: Print Output
+        id: output
+        run: echo "${{ steps.cgo-action.outputs.files }}"
+
+      # - name: Build Android
+      #   env:
+      #     ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+      #     GOOS: android
+      #     GOARCH: ${{ matrix.goarch }}
+      #     CGO_ENABLED: "1"
+      #     ANDROID_API: "21"
+      #   run: |
+      #     name="snowflake"
+      #     build_sources="client proxy"
+      #     build_dir="build"
+      #     TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+      #     export CC="$TOOLCHAIN/aarch64-linux-android${ANDROID_API}-clang"
+      #     mkdir -p "$build_dir"
+      #     for build_source in $build_sources; do
+      #       name_ver_os_arch="${name}-${build_source}-${VERSION}-${GOOS}-${GOARCH}"
+      #       go build -v -o "$build_dir/$name_ver_os_arch" "./$build_source"
+      #     done
+      #
+      # - uses: actions/upload-artifact@v4
+      #   with:
+      #     name: snowflake-client-${{ github.ref_name }}-${{ matrix.goos }}-${{ matrix.goarch }}
+      #     path: build/snowflake-client-*
+      #
+      # - uses: actions/upload-artifact@v4
+      #   with:
+      #     name: snowflake-proxy-${{ github.ref_name }}-${{ matrix.goos }}-${{ matrix.goarch }}
+      #     path: build/snowflake-proxy-*
