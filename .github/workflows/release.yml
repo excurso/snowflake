@@ -1,0 +1,145 @@
+# This workflow will build a golang project
+# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-go
+
+name: Release
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+on:
+  push:
+    # branches: [ "main" ]
+    tags: ['v*']
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          #- goos: android   # requires CGO
+          #  goarch: 386
+          #- goos: android   # requires CGO
+          #  goarch: amd64
+          #- goos: android   # requires CGO
+          #  goarch: arm
+          #- goos: android
+          #  goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+          - goos: dragonfly
+            goarch: amd64
+          - goos: freebsd
+            goarch: 386
+          - goos: freebsd
+            goarch: amd64
+          - goos: freebsd
+            goarch: arm
+          - goos: freebsd
+            goarch: arm64
+          #- goos: ios   # requires CGO
+          #  goarch: amd64
+          #- goos: ios   # requires CGO
+          #  goarch: arm64
+          - goos: linux
+            goarch: 386
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm
+          - goos: linux
+            goarch: arm64
+          - goos: linux
+            goarch: loong64
+          - goos: linux
+            goarch: mips
+          - goos: linux
+            goarch: mips64
+          - goos: linux
+            goarch: mips64le
+          - goos: linux
+            goarch: mipsle
+          - goos: linux
+            goarch: ppc64
+          - goos: linux
+            goarch: ppc64le
+          - goos: linux
+            goarch: riscv64
+          - goos: linux
+            goarch: s390x
+          - goos: netbsd
+            goarch: 386
+          - goos: netbsd
+            goarch: amd64
+          - goos: netbsd
+            goarch: arm
+          - goos: netbsd
+            goarch: arm64
+          - goos: openbsd
+            goarch: 386
+          - goos: openbsd
+            goarch: amd64
+          - goos: openbsd
+            goarch: arm
+          - goos: openbsd
+            goarch: arm64
+          - goos: openbsd
+            goarch: ppc64
+          - goos: openbsd
+            goarch: riscv64
+          #- goos: plan9
+          #  goarch: 386
+          #- goos: plan9
+          #  goarch: amd64
+          #- goos: plan9
+          #  goarch: arm
+          #- goos: solaris
+          #  goarch: amd64
+          - goos: windows
+            goarch: 386
+          - goos: windows
+            goarch: amd64
+          - goos: windows
+            goarch: arm64
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup Go environment
+      uses: actions/setup-go@v7.1.0
+      with:
+        go-version-file: go.mod
+        cache: true
+
+    - name: Build
+      env:
+        GOOS: ${{ matrix.goos }}
+        GOARCH: ${{ matrix.goarch }}
+        VERSION: ${{ github.ref_name }}
+        CGO_ENABLED: 0
+      run: |
+        name="snowflake"
+        build_sources="client proxy"
+        build_dir="build"
+        mkdir -p "$build_dir"
+        for build_source in $build_sources; do
+          name_ver_os_arch="${name}-${build_source}-${VERSION}-${GOOS}-${GOARCH}"
+          if [ "$GOOS" = "windows" ]; then name_ver_os_arch="${name_ver_os_arch}.exe"; fi
+          go build -ldflags "-s -w" -o "$build_dir/$name_ver_os_arch" "./$build_source"
+        done
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: snowflake-client-${{ github.ref_name }}-${{ matrix.goos }}-${{ matrix.goarch }}
+        path: build/snowflake-client-*
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: snowflake-proxy-${{ github.ref_name }}-${{ matrix.goos }}-${{ matrix.goarch }}
+        path: build/snowflake-proxy-*
+
+    #- name: Test
+    #  run: go test -v ./...
